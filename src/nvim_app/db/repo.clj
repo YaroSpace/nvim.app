@@ -27,6 +27,14 @@
     (and (= "watched" category) user) (user-watched user)
     :else [:= :categories.name category]))
 
+(defn visible-where
+  [user]
+  [:or
+   [:= :repos.hidden false]
+   (and user (= "admin" (:role user)))
+   (when-let [username (:username user)]
+     [:= :repos.owner username])])
+
 (defn get-repos
   ([]
    (get-repos nil nil nil nil))
@@ -38,9 +46,11 @@
              :from   [:repos]
              :left-join   [:categories [:= :repos.category_id :categories.id]]
              :order-by (concat (order-by sort)
-                               [[:repos.name :asc]])}
+                               [[:repos.name :asc]])
+             :where (if (seq category)
+                      [:and (filter-by-category user category) (visible-where user)]
+                      (visible-where user))}
 
-      (seq category) (assoc :where (filter-by-category user category))
       offset (assoc :offset offset)
       limit (assoc :limit limit)))))
 
@@ -75,6 +85,7 @@
 
        :where
        [:and (if (seq category) (filter-by-category user category) true)
+        (visible-where user)
         [:or
          [:% :repo q] [:% :description q] [:% :categories.name q]
          [atat :tsv [:plainto_tsquery [:inline "english"] q]]

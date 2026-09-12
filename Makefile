@@ -33,6 +33,10 @@ run:
 db:
 	docker compose -f docker-compose.yaml -f docker-compose.override.yaml up -d database
 
+start:
+	docker compose -f docker-compose.yaml -f docker-compose.override.yaml up -d database
+	clj -M:yaro:repl --port 7888
+
 css:
 	npx @tailwindcss/cli -i resources/public/css/in.css -o resources/public/css/out.css --minify
 
