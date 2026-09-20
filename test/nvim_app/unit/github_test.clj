@@ -175,6 +175,34 @@
     (expect (= "Type: undefinedField\n[\"query\" \"search\" \"sedges\"]:sedges\n[\"query\" \"search\" \"sedges\"]:sedges\n\nType: none\n[\"query\" \"search\" \"edges\" \"node\" \"... on Repository\" \"names\"]:names"
                (errors-summary (:errors error-search-response))))))
 
+(defdescribe not-found-repo-ids-test
+  (it "Extracts ids from NOT_FOUND errors, ignoring other error types"
+    (expect (= [4572 3753]
+               (not-found-repo-ids
+                [{:type "NOT_FOUND" :path ["ID4572"] :message "..."}
+                 {:type "undefinedField" :path ["ID9999"] :message "..."}
+                 {:type "NOT_FOUND" :path ["ID3753"] :message "..."}])))))
+
+(defdescribe hide-not-found-repos!-test
+  {:context [silent-logging]}
+  (it "Updates hidden=true for NOT_FOUND repo ids"
+    (let [updated-args (atom nil)]
+      (with-redefs [db/query! (fn [sqlmap]
+                                (reset! updated-args sqlmap)
+                                [{:next.jdbc/update-count 2}])]
+        (let [result (hide-not-found-repos!
+                      [{:type "NOT_FOUND" :path ["ID4572"] :message "..."}
+                       {:type "NOT_FOUND" :path ["ID3753"] :message "..."}])]
+          (expect (= 2 result))
+          (expect (= {:update :repos :set {:hidden true} :where [:in :id [4572 3753]]}
+                     @updated-args))))))
+
+  (it "Does nothing when there are no NOT_FOUND errors"
+    (let [called (atom false)]
+      (with-redefs [db/query! (fn [_] (reset! called true))]
+        (expect (nil? (hide-not-found-repos! [{:type "undefinedField" :path ["ID1"]}])))
+        (expect (false? @called))))))
+
 (defdescribe fetch-search-cursors-async-test
   {:context [silent-logging]}
   (it "Returns channel with cursors"

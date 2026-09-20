@@ -63,6 +63,34 @@
          :updated (some-> (get-in defaultBranchRef [:target :committedDate])
                           inst/read-instant-timestamp)))
 
+(defn not-found-repo-ids
+  "Extracts repo `:id`s from GraphQL NOT_FOUND errors.
+
+   Arguments:
+    - `errors`: sequence of GraphQL error maps `{:type ... :path [...] ...}`.
+
+   Returns: sequence of distinct repo ids (integers)."
+  [errors]
+  (->> errors
+       (filter #(= "NOT_FOUND" (:type %)))
+       (keep (fn [{:keys [path]}]
+               (some-> (first path) (str/replace #"^ID" "") parse-long)))
+       distinct))
+
+(defn hide-not-found-repos!
+  "Marks repos that GitHub reports as NOT_FOUND (e.g. deleted, renamed,
+   made private) as hidden, so they stop participating in future update cycles.
+
+   Arguments:
+    - `errors`: sequence of GraphQL error maps `{:type ... :path [...] ...}`.
+
+   Returns: number of repos hidden."
+  [errors]
+  (when-let [ids (seq (not-found-repo-ids errors))]
+    (log/warn "Github: Hiding" (count ids) "not-found repos:" ids)
+    (:next.jdbc/update-count
+     (first (db/query! {:update :repos :set {:hidden true} :where [:in :id ids]})))))
+
 (defn normalize-data-response
   "Normalizes GitHub response.
 
@@ -405,7 +433,8 @@
 
         (log/info "Github: Updated data for" (count results) "repos")
         (when errors
-          (log/warn "Github: Errors updating repos data\n" (pretty-format errors))))
+          (log/warn "Github: Errors updating repos data\n" (pretty-format errors))
+          (with-rpcall (hide-not-found-repos! errors))))
 
       (a/>! out-ch resp-norm))
     (a/close! out-ch))
