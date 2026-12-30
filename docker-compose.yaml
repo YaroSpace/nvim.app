@@ -1,6 +1,6 @@
 services: 
   database:
-    image: postgres:latest
+    image: postgres:17 # prod data is PG 17; upgrade with pg_upgrade before bumping
     ports:
       - '5432:5432'
     environment: 
