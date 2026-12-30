@@ -1,6 +1,6 @@
 services: 
   database:
-    image: postgres:17 # prod data is PG 17; upgrade with pg_upgrade before bumping
+    image: postgres:19 # pinned: a major upgrade needs dump/restore or pg_upgrade
     ports:
       - '5432:5432'
     environment: 
@@ -9,7 +9,7 @@ services:
       POSTGRES_DB: nvim.app
       POSTGRES_INITDB_ARGS: --encoding=UTF-8
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - db-data-19:/var/lib/postgresql # 18+ layout: data in a version subdirectory
     container_name: nvim-app-database
 
   # xtdb:
@@ -72,7 +72,8 @@ services:
       - traefik.http.services.web.loadbalancer.server.port=9080
 
 volumes:
-  db-data:
+  db-data-19:
+  db-data: # PG 17 data, kept for rollback
   # xtdb-data:
   web-public:
 
