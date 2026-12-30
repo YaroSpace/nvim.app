@@ -3,7 +3,10 @@
    [nvim-app.github :refer :all :as github]
    [nvim-app.utils :refer [json-parse]]
    [nvim-app.db.core :as db]
-   [nvim-app.helpers :refer [with-database-system silent-logging]]
+   [nvim-app.helpers :refer [with-database-system setup-fixtures! silent-logging]]
+   [nvim-app.fixtures :as fixtures]
+   [matcher-combinators.standalone :as m]
+   [matcher-combinators.matchers :as mm]
    [clojure.core.async :as a]
    [lazytest.core :refer [defdescribe describe expect it] :as lt]))
 
@@ -349,6 +352,31 @@
 
       (expect (= 50 (:stars_week (update-stars (first repos) :today (java.time.LocalDate/of 2025 9 15)))))
       (expect (= 50 (:stars_month (update-stars (second repos) :today (java.time.LocalDate/of 2025 9 1))))))))
+
+(defdescribe starting-periods-test
+  (it "Returns periods starting on the date"
+    (expect (m/match? [#{:week} #{:month} #{:week :month} #{}]
+                      (map #(starting-periods (java.time.LocalDate/parse %))
+                           ["2025-09-15" "2025-10-01" "2025-09-01" "2025-09-16"])))))
+
+(defdescribe save-repo!-test
+  {:context [silent-logging]}
+  (it "Upserts repo and records first stars snapshot of the period"
+    (with-database-system sut
+      (setup-fixtures! sut)
+      (let [ds (:database-component sut)
+            repo (select-keys (first fixtures/repos) [:name :owner :url :repo])
+            monday (java.time.LocalDate/of 2025 9 1)]
+        (save-repo! (assoc repo :stars 300) :today monday)
+        (save-repo! (assoc repo :stars 310) :today monday)
+        (save-repo! (assoc repo :stars 320) :today (java.time.LocalDate/of 2025 9 2))
+
+        (expect (m/match? {:stars 320 :stars_week 310 :stars_month 310}
+                          (db/query-one! ds {:select [:stars :stars_week :stars_month]
+                                             :from :repos :where [:= :repo (:repo repo)]})))
+        (expect (m/match? (mm/in-any-order [{:period "week" :stars 300}
+                                            {:period "month" :stars 300}])
+                          (db/query! ds {:select [:period :stars] :from :repo_stars})))))))
 
 (defdescribe retry-on-errors-async-test
   {:context [silent-logging]}

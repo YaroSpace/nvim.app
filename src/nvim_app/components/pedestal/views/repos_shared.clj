@@ -90,6 +90,19 @@
             :hx-select repo-id :hx-target repo-id :hx-swap "outerHTML"}
    (edit-icon)])
 
+(defn stars-chart-id [id]
+  (str "stars-chart-" id))
+
+(defn stars-chart-trigger
+  "Attributes loading the stars chart of repo `id` into its `stars-chart-target` on click."
+  [id]
+  {:hx-get (url-for :repo-stars :params {:id id :period "week"})
+   :hx-target (str "#" (stars-chart-id id))
+   :title "Show stars history"})
+
+(defn stars-chart-target [id]
+  [:div {:id (stars-chart-id id)}])
+
 (defn star [number icon css title]
   (when (pos? number)
     [:div {:title title :class (str "flex items-center " css)}

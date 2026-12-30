@@ -7,6 +7,7 @@
    [nvim-app.components.pedestal.handlers.core :refer [ok redirect invalid-params]]
    [nvim-app.components.pedestal.views.repos :as repos]
    [nvim-app.components.pedestal.views.preview :as preview]
+   [nvim-app.components.pedestal.views.stars-chart :as stars-chart]
    [nvim-app.utils :as u]
    [io.pedestal.http.route :refer [url-for]]
    [clojure.spec.alpha :as s]))
@@ -103,3 +104,13 @@
                 (ok (preview/index id)))
          (assoc context :response
                 {:status 404}))))})
+
+(def repo-stars
+  {:name :repo-stars
+   :enter
+   (fn [{:keys [request] :as context}]
+     (let [{:keys [id period]} (:query-params request)
+           id (specs/conform! :repo/id id)
+           period (if (stars-chart/periods period) period "week")]
+       (assoc context :response
+              (ok (stars-chart/index id period (repo/stars-history id (keyword period) 12))))))})

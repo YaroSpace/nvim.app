@@ -79,14 +79,17 @@
        (.start database-container#)
        (~`log/info "Starting test system:" ~(name system))
        (let [~bound-var (component/start (get-system ~system database-container#))]
+         (when-not (:app ~bound-var) ; db-only system has no App component to set state
+           (reset! app-system-atom ~bound-var))
          (try
            ~@body
            (finally
              (component/stop ~bound-var))))
        (finally
          (.stop database-container#)
-         (when current-system#
-           (reset-state! current-system#))))))
+         (if current-system#
+           (reset-state! current-system#)
+           (reset! app-system-atom nil))))))
 
 (defmacro with-test-system
   [bound-var & body]

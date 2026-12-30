@@ -1,7 +1,11 @@
 (ns nvim-app.unit.handlers-test
   (:require
    [nvim-app.db.user :as users]
+   [nvim-app.db.repo :as repo]
    [nvim-app.components.pedestal.handlers.github :refer :all]
+   [nvim-app.components.pedestal.handlers.repos :as repos]
+   [matcher-combinators.standalone :as m]
+   [matcher-combinators.matchers :as mm]
    [nvim-app.utils :refer [fetch-request]]
    [nvim-app.helpers :refer [with-silenced-logging]]
    [io.pedestal.http.route :as route]
@@ -87,3 +91,25 @@
                                    :message "Spec :nvim-app.specs/user invalid: value: 'null' in [:url] is invalid (ne-string?)"}}}
 
                          result)))))))))
+
+(defdescribe repo-stars-test
+  (let [calls (atom [])
+        history [{:date (java.sql.Date/valueOf "2026-11-01") :stars 100 :gained 12}
+                 {:date (java.sql.Date/valueOf "2026-12-01") :stars 112 :gained -3}]
+        request (fn [params h]
+                  (with-redefs [route/url-for (fn [& _] "/repo/stars")
+                                repo/stars-history (fn [& args] (swap! calls conj args) h)]
+                    (:response ((:enter repos/repo-stars) {:request {:query-params params}}))))]
+
+    (it "renders chart of the requested period"
+      (expect (m/match? {:status 200
+                         :body (mm/all-of #"<svg" #"text-red-500" #"Nov 2026: 112 stars \(\+12\)" #"Dec 2026: 109 stars \(-3\) so far")}
+                        (request {:id "7" :period "month"} history)))
+      (expect (= [7 :month 12] (last @calls))))
+
+    (it "falls back to weekly for unknown period"
+      (request {:id "7" :period "year"} history)
+      (expect (= [7 :week 12] (last @calls))))
+
+    (it "renders placeholder without history"
+      (expect (m/match? {:body #"No history yet"} (request {:id "7"} []))))))

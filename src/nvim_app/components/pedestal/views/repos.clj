@@ -260,13 +260,14 @@
 
          [:div {:class "flex flex-col items-end pt-2 pl-2 self-stretch"}
           (when (pos? stars)
-            [:div {:class "flex-col h-full"}
+            [:div (merge (stars-chart-trigger id) {:class "flex-col h-full cursor-pointer"})
              (star stars star-icon "repo-stars justify-end space-x-1 py-2 text-sm text-yellow-500" "Total")
              (star (- stars stars_week) growth-icon-w "repo-stars-week justify-end space-x-1 py-2 text-sm text-orange-500" "Stars since beginning of the week")
              (star (- stars stars_month) growth-icon-m "repo-stars-month justify-end space-x-1 py-2 text-sm text-red-500" "Stars since beginning of the month")])
 
           (when user
-            (user-section request plugin))]]]])))
+            (user-section request plugin))]]]
+       (stars-chart-target id)])))
 
 (defn category-section [request params n show-group? group-name plugins]
   (if (= "compact" (:view request))

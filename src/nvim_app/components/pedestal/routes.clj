@@ -10,6 +10,7 @@
     ["/about" :get h/about-index :route-name :about]
     ["/repo" :put r/repo-update :route-name :repo-update]
     ["/repo/preview" :get r/preview :route-name :preview]
+    ["/repo/stars" :get r/repo-stars :route-name :repo-stars]
     ["/repos" :get r/repos-index :route-name :repos]
     ["/repos-page" :get r/repos-page :route-name :repos-page]
     ["/user/watch" :put r/user-watch-toggle :route-name :watch-toggle]

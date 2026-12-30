@@ -65,6 +65,36 @@
                                    :stars :stars_week :stars_month
                                    :updated :archived])})))
 
+(defn save-stars-snapshot!
+  "Records `stars` of repo `repo-name` at the start of each of `periods`
+   (`:week`, `:month`) dated `date`. Keeps the first snapshot of the day."
+  [repo-name stars periods date]
+  (doseq [period periods]
+    (db/query!
+     {:insert-into [[:repo_stars [:repo_id :period :date :stars]]
+                    {:select [:id [[:inline (name period)]] [date] [stars]]
+                     :from :repos
+                     :where [:= :repo repo-name]}]
+      :on-conflict []
+      :do-nothing true})))
+
+(defn stars-history
+  "Last `n` snapshots of `period` (`:week`, `:month`) for repo `repo-id`, oldest first.
+   Each is `{:date :stars :gained}`, `:gained` - stars gained until the next snapshot,
+   or until now for the current period."
+  [repo-id period n]
+  (->> (db/query!
+        {:select [:rs.date :rs.stars
+                  [[:- [:coalesce [:over [[:lead :rs.stars] {:order-by [:rs.date]}]] :r.stars]
+                    :rs.stars]
+                   :gained]]
+         :from [[:repo_stars :rs]]
+         :join [[:repos :r] [:= :r.id :rs.repo_id]]
+         :where [:and [:= :rs.repo_id repo-id] [:= :rs.period (name period)]]
+         :order-by [[:rs.date :desc]]
+         :limit n})
+       reverse))
+
 (defn upsert-repos! [repos]
   (let [result (for [repo repos]
                  (upsert-repo! repo))]

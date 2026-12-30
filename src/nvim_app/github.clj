@@ -13,7 +13,7 @@
    [clojure.string :as str]
    [clojure.instant :as inst])
   (:import
-   [java.time LocalDate]))
+   [java.time DayOfWeek LocalDate]))
 
 (def github-config
   {:api-uri "https://api.github.com/graphql"
@@ -399,16 +399,29 @@
        count
        (log/info "Github: Updated repositories from Awesome:")))
 
-(defn update-stars
-  "Updates :stars_week every Sunday, :stars_month - on the 1st of each month."
-  [{:keys [stars] :as repo} & {:keys [today]}]
+(defn starting-periods
+  "Periods starting on `date`: `:week` on Mondays, `:month` on the 1st."
+  [^LocalDate date]
+  (cond-> #{}
+    (= DayOfWeek/MONDAY (.getDayOfWeek date)) (conj :week)
+    (= 1 (.getDayOfMonth date)) (conj :month)))
 
-  (let [now (or today (LocalDate/now))
-        dow (.getDayOfWeek now)
-        dom (.getDayOfMonth now)]
+(defn update-stars
+  "Updates :stars_week every Monday, :stars_month - on the 1st of each month."
+  [{:keys [stars] :as repo} & {:keys [today]}]
+  (let [periods (starting-periods (or today (LocalDate/now)))]
     (cond-> repo
-      (= "MONDAY" (.name dow)) (assoc :stars_week stars)
-      (= 1 dom) (assoc :stars_month stars))))
+      (periods :week) (assoc :stars_week stars)
+      (periods :month) (assoc :stars_month stars))))
+
+(defn save-repo!
+  "Updates start-of-period stars, upserts `repo` and records stars snapshots."
+  [repo & {:keys [today]}]
+  (let [today (or today (LocalDate/now))
+        repo (update-stars repo :today today)]
+    (repo/upsert-repo! repo)
+    (repo/save-stars-snapshot! (:repo repo) (:stars repo)
+                               (starting-periods today) today)))
 
 (defn process-github-data-async
   "Processes GitHub data response, updates repos in DB
@@ -429,7 +442,7 @@
           (with-rpcall
             (if update-fn
               (update-fn repo)
-              (-> repo update-stars repo/upsert-repo!))))
+              (save-repo! repo))))
 
         (log/info "Github: Updated data for" (count results) "repos")
         (when errors

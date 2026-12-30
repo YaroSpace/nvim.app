@@ -37,7 +37,7 @@
 
     [:div {:class "min-w-16 sm:w-30 flex-shrink-0"}
      (when (pos? stars)
-       [:div {:class "flex items-center space-x-0 text-yellow-600"}
+       [:div (merge (stars-chart-trigger id) {:class "flex items-center space-x-0 text-yellow-600 cursor-pointer"})
         (star stars star-icon "space-x-1 text-xs text-yellow-500" "Total")
         (star (- stars stars_month) growth-icon-m "space-x-0 text-xs text-red-500 hidden sm:flex" "Stars since beginning of the month")])]
 
@@ -47,7 +47,8 @@
 
     (when-let [repo-id (and user (str "#repo-" id))]
       [:div {:class "w-8 flex-shrink-0 text-center"}
-       (watch-button repo-id repo watched)])]])
+       (watch-button repo-id repo watched)])]
+   (stars-chart-target id)])
 
 (defn category-section [request params n show-group? group-name plugins]
   [:div {:class "mb-6 -mt-2"}
